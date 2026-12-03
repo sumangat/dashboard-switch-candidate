@@ -1,0 +1,84 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #182538;
+  background: #f3f6fa;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.dashboard-header,
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.dashboard-header {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+h1,
+h2,
+.metrics,
+.metrics dd {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin-bottom: 1rem;
+  font-size: 1.25rem;
+}
+
+.organization-picker {
+  display: grid;
+  gap: 0.25rem;
+}
+
+select,
+.summary {
+  border: 1px solid #c6d2df;
+  border-radius: 0.5rem;
+  background: white;
+}
+
+select {
+  padding: 0.5rem 0.7rem;
+  color: inherit;
+  font: inherit;
+}
+
+.summary {
+  min-height: 9rem;
+  padding: 1.25rem;
+}
+
+.metrics div {
+  flex: 1 1 10rem;
+  padding: 1rem;
+  border-radius: 0.4rem;
+  background: #eaf1f9;
+}
+
+.metrics dd {
+  margin-top: 0.3rem;
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+
+[role="alert"] {
+  color: #a32225;
+}

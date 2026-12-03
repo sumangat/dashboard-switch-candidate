@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+root=$PWD
+
+for tool in node npm ruby curl; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "$tool is required. See README.md for setup." >&2
+    exit 1
+  fi
+done
+
+node_version=$(node --version)
+IFS=. read -r node_major node_minor _ <<< "${node_version#v}"
+if (( node_major < 22 || (node_major == 22 && node_minor < 12) )); then
+  echo "Node 22.12 or newer is required. Found $node_version." >&2
+  exit 1
+fi
+
+if ! ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3"))'; then
+  echo "Ruby 3.3 or newer is required. Found $(ruby --version)." >&2
+  exit 1
+fi
+if ! ruby -S bundle --version >/dev/null; then
+  echo "Install Bundler with gem install bundler, then run ./start again." >&2
+  exit 1
+fi
+
+dashboard_url=http://127.0.0.1:5179
+api_origin=http://127.0.0.1:3101
+for origin in "$dashboard_url" "$api_origin"; do
+  if curl --silent --max-time 1 --output /dev/null "$origin"; then
+    echo "A server is already responding at $origin. Stop it before running ./start." >&2
+    exit 1
+  fi
+done
+
+export BUNDLE_PATH="${BUNDLE_PATH:-vendor/bundle}"
+(cd api && { ruby -S bundle check || ruby -S bundle install; })
+(cd frontend && { npm ls --depth=0 --silent >/dev/null 2>&1 || npm ci; })
+
+rails_pid=
+vite_pid=
+cleanup() {
+  for pid in "$rails_pid" "$vite_pid"; do
+    if [[ -n "$pid" ]]; then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+    fi
+  done
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+(cd "$root/api" && exec ruby -S bundle exec ruby bin/rails server -b 127.0.0.1 -p 3101) &
+rails_pid=$!
+(cd "$root/frontend" && exec node node_modules/vite/bin/vite.js) &
+vite_pid=$!
+
+servers_running() {
+  kill -0 "$rails_pid" "$vite_pid" 2>/dev/null
+}
+
+responds() {
+  curl --fail --silent --max-time 1 --output /dev/null "$1"
+}
+
+for ((attempt = 0; attempt < 30; attempt++)); do
+  if ! servers_running; then
+    echo "A server exited during startup. See the output above." >&2
+    exit 1
+  fi
+  if responds "$dashboard_url" && responds "$api_origin/api/organizations/cedar/summary"; then
+    echo "Dashboard ready at $dashboard_url (Ctrl+C to stop both servers)."
+    while servers_running; do sleep 1; done
+    echo "A server stopped. See the output above." >&2
+    exit 1
+  fi
+  sleep 1
+done
+
+echo "The dashboard or API did not become ready. See the output above." >&2
+exit 1

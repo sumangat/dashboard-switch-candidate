@@ -1,0 +1,7 @@
+/api/.bundle/
+/api/log/
+/api/tmp/
+/api/vendor/bundle/
+/frontend/dist/
+/frontend/node_modules/
+.DS_Store
